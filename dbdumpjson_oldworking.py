@@ -81,7 +81,7 @@ if firstDiffLoc == -1:
     print("Can't find first song entry. Exiting.")
     exit(1)
 
-#We found the OFFSET.
+#We found the first OFFSET (location of first known difficulty).
 OFFSET = firstDiffLoc
 
 firstBlankOffset = data.find(BLANK_DIFF, firstDiffLoc)
@@ -98,40 +98,40 @@ SONGSIZE = int(secondOffset-firstDiffLoc)
 if SONGSIZE > 300:
     SONGSIZE = SONGSIZE // 2
 
-#Lastly we need to find the STRING_OFFSET.
-STRING_OFFSET = 0x10000000
-DIFF_OFF = 0
+#Lastly we need to find the STRING_TABLE_OFFSET.
+STRING_TABLE_OFFSET = 0x10000000
+POINTER_TABLE_OFFSET = 0
 foundOffsets = False
 
-#So we still don't know the correct STRING_OFFSET or difficulty offsets.
+#So we still don't know the correct STRING_TABLE_OFFSET or difficulty offsets.
 #How will we figure it out?
 #The only way I know how.
 #.✫B*RﾟU･TﾟE｡.F☆O.R*C｡E･ﾟ✫*.
 while not foundOffsets:
     #We're looking for the first artist. 
     #SUGI & REO
-    STRING_OFFSET += 1
+    STRING_TABLE_OFFSET += 1
     for x in range(50):
-        testOffset = struct.unpack("<L", data[(OFFSET-x)-4:(OFFSET-x)])[0]-STRING_OFFSET
+        testOffset = struct.unpack("<L", data[(OFFSET-x)-4:(OFFSET-x)])[0]-STRING_TABLE_OFFSET
         try:
             testString = struct.unpack("10s", data[testOffset:testOffset+10])[0].decode("shift_jisx0213").split('\0', 1)[0]
             if testString == "SUGI & REO":
-                DIFF_OFF = x
+                POINTER_TABLE_OFFSET = x
                 foundOffsets = True
                 break
         except:
             pass
     
-# print(DIFF_OFF)
+# print(POINTER_TABLE_OFFSET)
 # print(OFFSET)
-# print(STRING_OFFSET)
+# print(STRING_TABLE_OFFSET)
 
 def getByteFormat(data, loc):
     return bytearray(data[loc:loc+128]).index(0)
     
 def retrieveString(data, x, offset):
-    stringLoc = struct.unpack("<L", data[offset-x-4:offset-x])[0]-STRING_OFFSET
-    # print("stringLoc: " + str(struct.unpack("<L", data[offset-x-4:offset-x])[0]-STRING_OFFSET))
+    stringLoc = struct.unpack("<L", data[offset-x-4:offset-x])[0]-STRING_TABLE_OFFSET
+    # print("stringLoc: " + str(struct.unpack("<L", data[offset-x-4:offset-x])[0]-STRING_TABLE_OFFSET))
     stringLength = getByteFormat(data, stringLoc)
     return struct.unpack(str(stringLength)+"s", data[stringLoc:stringLoc+stringLength])[0].decode("shift_jisx0213").split('\0', 1)[0]
 
@@ -227,9 +227,9 @@ with open(filename, 'w', encoding="utf8") as file:
             filename_offsets.append(filename_offset)
 
         if (sum(difficulties[:3]) > 5):
-            genre = fixName(retrieveString(data, DIFF_OFF+8, offset))
-            song = fixName(retrieveString(data, DIFF_OFF+4, offset))
-            artist = fixName(retrieveString(data, DIFF_OFF, offset))
+            genre = fixName(retrieveString(data, POINTER_TABLE_OFFSET+8, offset))
+            song = fixName(retrieveString(data, POINTER_TABLE_OFFSET+4, offset))
+            artist = fixName(retrieveString(data, POINTER_TABLE_OFFSET, offset))
 
             print(song)
 
@@ -238,7 +238,7 @@ with open(filename, 'w', encoding="utf8") as file:
 
             # 2**30 appears to be licenses which need to be server unlocked via event/phase.
 
-            # jacket_name = retrieveString(data, DIFF_OFF-44, offset)
+            # jacket_name = retrieveString(data, POINTER_TABLE_OFFSET-44, offset)
             version = data[offset-12]
 
             # for filename_offset in filename_offsets:
